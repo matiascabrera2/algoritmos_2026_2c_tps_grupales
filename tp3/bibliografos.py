@@ -1,7 +1,14 @@
 from grafo import Grafo
 from collections import deque
 
+class contador:
+    def __init__(self):
+        self.valor = 0
 
+    def obtenerValor(self):
+        return self.valor
+    def aumentar(self):
+        self.valor+=1
 def bfs(grafo, origen, corte = None   ):
     padres = {}
     cola = deque()
@@ -78,4 +85,36 @@ def cicloMasCorto(grafo, origen):
                 
             
     
+def dfs_cfc(grafo, origen, visitados, orden, bajo, pila, apilados, cfcs , contador):
+    orden[origen] = bajo[origen] = contador.obtenerValor()
+    contador.aumentar()
+    visitados.add(origen)
+    pila.append(origen)
+    apilados.add(origen)
+    for w in grafo.adyacentes(origen):
+        if w not in visitados:
+            dfs_cfc(grafo, w, visitados, orden, bajo, pila, apilados, cfcs, contador)
+        if w in apilados:
+            bajo[origen] = min(bajo[origen], bajo[w])
+
+    if orden[origen] == bajo[origen]:
+        nueva_cfc = []
+        while True:
+            w = pila.pop()
+            nueva_cfc.append(w)
+            if w == origen:
+                break
+        cfcs.append(nueva_cfc)
+    
+    
+    
+
+
+def cfc(grafo):
+    resultado = []
+    visitados = set()
+    for v in grafo.vertices:
+        if v not in visitados:
+            dfs_cfc(grafo, v, visitados, {}, {}, deque(), set(), resultado, contador())
+    return resultado
 
