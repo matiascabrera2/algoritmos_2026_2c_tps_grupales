@@ -2,7 +2,7 @@ from grafo import Grafo
 from collections import deque
 
 
-def bfs(grafo, origen   ):
+def bfs(grafo, origen, corte = None   ):
     padres = {}
     cola = deque()
     orden = {}
@@ -13,7 +13,7 @@ def bfs(grafo, origen   ):
     cola.append(origen)
     resultado = []
     while cola:
-        v = cola.pop()
+        v = cola.popleft()
         resultado.append(v)
         for w in grafo.adyacentes(v):
             if w not in visitados:
@@ -21,7 +21,8 @@ def bfs(grafo, origen   ):
                 padres[w] = v
                 orden[w] = orden[v]+1
                 cola.append(w)
-        
+            if w == corte and w is not None:
+                return padres, orden, resultado
     
     return padres, orden, resultado
 
