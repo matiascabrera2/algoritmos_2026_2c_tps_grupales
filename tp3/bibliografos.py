@@ -44,3 +44,37 @@ def recursionDFS(grafo, origen, visitado, padre, orden):
             padre[w] = origen
             orden[w] = orden[origen]+1
             recursionDFS(grafo, w, visitado, padre, orden)
+
+
+def cicloMasCorto(grafo, origen):
+    visitado = set()
+    visitado.add(origen)
+    padre = {}
+    cola = deque()
+    cola.append(origen)
+    padre[origen] = None
+    orden =  {}
+    orden[origen] = 0
+    
+    while cola:
+        v = cola.popleft()
+        for w in grafo.adyacentes(v):
+            if w not in visitado:
+                visitado.add(w)
+                padre[w] = v
+                cola.append(w)
+                orden[w] = orden[v]+1
+
+            if w == origen and v != padre[w]:
+                resultado = []
+                resultado.append(w)
+                k = v
+                while k is not None:
+                    resultado.append(k)
+                    k = padre[k]
+                resultado.reverse()
+                return resultado
+                
+            
+    
+
