@@ -20,6 +20,7 @@ const (
 
 	_PETICIONES_DOS = 5
 	_VENTANA_DOS    = 2 * time.Second // se multiplica por time.Second para que la constante sea de tipo Duration y no int
+	_NUMEROS_BYTE   = 256
 )
 
 type visitantesDoS struct {
@@ -57,7 +58,7 @@ func (v *visitantesDoS) AgregarArchivo(ruta string) ([]IP, error) {
 	defer archivo.Close()
 
 	recientes := TDADiccionario.CrearHash[IP, *peticionesRecientes]()
-	sospechosas := TDADiccionario.CrearABB[IP, struct{}](CompararIP)
+	var sospechosas []IP
 
 	lector := bufio.NewScanner(archivo)
 	for lector.Scan() {
@@ -70,15 +71,15 @@ func (v *visitantesDoS) AgregarArchivo(ruta string) ([]IP, error) {
 		v.sumarVisita(entrada)
 
 		if peticionesDe(recientes, entrada.ip).agregar(entrada.momento) {
-			sospechosas.Guardar(entrada.ip, struct{}{})
+			sospechosas = append(sospechosas, entrada.ip)
 		}
 	}
 
 	if err := lector.Err(); err != nil {
 		return nil, err
 	}
-
-	return ipsEnRango(sospechosas, nil, nil), nil
+	sospechosas = ordenar(sospechosas)
+	return sospechosas, nil
 }
 
 func (v *visitantesDoS) VerVisitantes(desde, hasta IP) []IP {
@@ -162,4 +163,42 @@ func ipsEnRango(dic TDADiccionario.DiccionarioOrdenado[IP, struct{}], desde, has
 
 func compararVisitas(a, b Sitio) int {
 	return a.Visitas - b.Visitas
+}
+
+func ordenar(ips []IP) []IP {
+	if len(ips) <= 1 {
+		return ips
+	}
+
+	counting(ips, func(campo IP) uint8 {
+		return campo[3]
+	}, _NUMEROS_BYTE)
+	counting(ips, func(campo IP) uint8 {
+		return campo[2]
+	}, _NUMEROS_BYTE)
+	counting(ips, func(campo IP) uint8 {
+		return campo[1]
+	}, _NUMEROS_BYTE)
+	counting(ips, func(campo IP) uint8 {
+		return campo[0]
+	}, _NUMEROS_BYTE)
+	return ips
+}
+
+func counting(ips []IP, campo func(IP) uint8, cantidad int) {
+	aux := make([]int, cantidad)
+	res := make([]IP, len(ips))
+
+	for i := 0; i < len(aux); i++ {
+		aux[campo(ips[i])]++
+	}
+
+	for i := 1; i < len(aux); i++ {
+		aux[i] += aux[i-1]
+	}
+	for j := len(ips) - 1; j >= 0; j-- {
+		aux[campo(ips[j])]--
+		res[aux[campo(ips[j])]] = ips[j]
+	}
+	copy(ips, res)
 }
