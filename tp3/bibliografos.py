@@ -1,5 +1,6 @@
 from grafo import Grafo
 from collections import deque
+import math
 
 class contador:
     def __init__(self):
@@ -118,3 +119,28 @@ def cfc(grafo):
             dfs_cfc(grafo, v, visitados, {}, {}, deque(), set(), resultado, contador())
     return resultado
 
+def grados(grafo):
+    grados = {}
+    for v in grafo:
+        grados[v] = len(grafo.adyacentes(v))
+    return grados
+
+def pageRank(grafo):
+    n = len(grafo.obtenervertices())
+    d = 0.85
+    tolerancia = 1.0e-6
+    grados = grados(grafo)
+    w = {u: 1/n for u in grafo.obtenervertices()}
+    v = pageRankPaso(grafo, w, d, grados)
+    while math.sqrt(sum((w[u] - v[u]) ** 2 for u in grafo.obtenervertices())) >= tolerancia:
+        w = v
+        v = pageRankPaso(grafo, w, d, grados)
+    return v
+
+def pageRankPaso(grafo, w, d, grados):
+    n = len(w)
+    nuevo = {}
+    for i in w:
+        siguiente = sum(w[j] / grados[j] for j in grafo.adyacentes(i))
+        nuevo[i] = d*(siguiente/n) + (1-d)/n
+    return nuevo

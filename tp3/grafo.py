@@ -21,7 +21,9 @@ class Grafo:
                     resultado.append((v, w))
             visitados.add(v)
         return resultado
-
+    
+    def obtenervertices(self):
+        return self.vertices
 
 
     def insertarArista(self, origen, destino, peso=1):
