@@ -61,4 +61,9 @@ class Grafo:
             aux.append(ady)
         return aux
 
-
+    def entrantes(self, vertice):
+        aux = []
+        for v in self.vertices:
+            if vertice in self.vertices[v]:
+                aux.append(v)
+        return aux
