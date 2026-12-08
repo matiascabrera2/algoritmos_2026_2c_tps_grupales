@@ -1,6 +1,8 @@
 from grafo import Grafo
 from collections import deque
 import math
+import random
+from collections import Counter
 
 class contador:
     def __init__(self):
@@ -155,3 +157,30 @@ def pageRankPaso(grafo, w, d, grados):
         siguiente = sum(w[j] / grados[j] for j in grafo.entrantes(i))
         nuevo[i] = d*(siguiente) + (1-d)/n
     return nuevo
+
+
+def labelPropagation (grafo, maxIter = 100):
+    vertices = list(grafo.obtenervertices())
+    label = {v: v for v in vertices}
+    for _ in range (maxIter):
+        random.shuffle(vertices)
+        flag = False
+
+        for v in vertices:
+            ady = grafo.adyacentes(v)
+            if not ady:
+                continue
+
+            contador = Counter(label[u] for u in ady)
+            mejor = max(contador.values())
+            elegidos= [lbl for lbl, c in contador.items() if c == mejor]
+            if label[v] in elegidos:
+                continue
+            label[v] = random.choice(elegidos)
+            flag = True
+        if not flag:
+            break
+    comunidades = {}
+    for v, lbl in label.items():
+        comunidades.setdefault(lbl, set()).add(v)
+    return list(comunidades.values())

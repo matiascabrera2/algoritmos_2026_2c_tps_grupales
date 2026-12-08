@@ -67,3 +67,5 @@ class Grafo:
             if vertice in self.vertices[v]:
                 aux.append(v)
         return aux
+
+    
