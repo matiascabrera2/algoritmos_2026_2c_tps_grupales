@@ -1,6 +1,6 @@
 class Grafo:
 
-    def __init__(self, dirigido, vertices=[]):
+    def __init__(self, dirigido=True, vertices=[]):
         self.dirigido = dirigido
         self.vertices = {}
         for v in vertices:

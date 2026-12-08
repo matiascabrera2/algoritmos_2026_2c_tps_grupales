@@ -12,7 +12,14 @@ class contador:
         return self.valor
     def aumentar(self):
         self.valor+=1
-def bfs(grafo, origen, corte = None   ):
+def camino(padres, corte):
+    camino = []
+    while corte is not None:
+        camino.append(corte)
+        corte = padres[corte]
+    camino.reverse()
+    return camino
+def bfs(grafo, origen, corte = None):
     padres = {}
     cola = deque()
     orden = {}
@@ -32,9 +39,18 @@ def bfs(grafo, origen, corte = None   ):
                 orden[w] = orden[v]+1
                 cola.append(w)
             if w == corte and w is not None:
-                return padres, orden, resultado
+                return orden, camino(padres, corte)
     
-    return padres, orden, resultado
+    return orden, camino(padres, corte)
+
+def bfsAcotado (grafo, vertice, grado):
+    lista, _ = bfs(grafo, vertice)
+    resultado = []
+    for v in lista:
+        if lista[v] <= grado:
+            resultado.append(v)
+    
+    return resultado
 
 def dfs(grafo, origen):
     padre = {}
@@ -86,6 +102,13 @@ def cicloMasCorto(grafo, origen):
                 resultado.reverse()
                 return resultado
                 
+def cfc(grafo):
+    resultado = []
+    visitados = set()
+    for v in grafo.vertices:
+        if v not in visitados:
+            dfs_cfc(grafo, v, visitados, {}, {}, deque(), set(), resultado, contador())
+    return resultado
             
     
 def dfs_cfc(grafo, origen, visitados, orden, bajo, pila, apilados, cfcs , contador):
@@ -108,22 +131,10 @@ def dfs_cfc(grafo, origen, visitados, orden, bajo, pila, apilados, cfcs , contad
             if w == origen:
                 break
         cfcs.append(nueva_cfc)
-    
-    
-    
-
-
-def cfc(grafo):
-    resultado = []
-    visitados = set()
-    for v in grafo.vertices:
-        if v not in visitados:
-            dfs_cfc(grafo, v, visitados, {}, {}, deque(), set(), resultado, contador())
-    return resultado
 
 def grados(grafo):
     grados = {}
-    for v in grafo:
+    for v in grafo.obtenervertices():
         grados[v] = len(grafo.adyacentes(v))
     return grados
 
