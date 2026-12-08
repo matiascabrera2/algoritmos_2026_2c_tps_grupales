@@ -40,14 +40,15 @@ def bfs(grafo, origen, corte = None):
                 cola.append(w)
             if w == corte and w is not None:
                 return orden, camino(padres, corte)
-    
+    if corte is not None and corte not in padres:
+        return orden, []
     return orden, camino(padres, corte)
 
 def bfsAcotado (grafo, vertice, grado):
     lista, _ = bfs(grafo, vertice)
     resultado = []
     for v in lista:
-        if lista[v] <= grado:
+        if lista[v] <= grado and lista[v] != 0:
             resultado.append(v)
     
     return resultado

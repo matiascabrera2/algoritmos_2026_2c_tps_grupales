@@ -9,7 +9,8 @@ class Grafo:
 
 
     def insertar(self, vertice):
-        self.vertices[vertice]={}
+        if vertice not in self.vertices:
+            self.vertices[vertice]={}
 
 
     def obteneraristas(self):
