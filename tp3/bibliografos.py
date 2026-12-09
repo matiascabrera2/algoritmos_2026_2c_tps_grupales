@@ -40,6 +40,7 @@ def bfs(grafo, origen, corte = None):
                 cola.append(w)
             if w == corte and w is not None:
                 return orden, camino(padres, corte)
+            
     if corte is not None and corte not in padres:
         return orden, []
     return orden, camino(padres, corte)
@@ -81,8 +82,6 @@ def cicloMasCorto(grafo, origen):
     cola = deque()
     cola.append(origen)
     padre[origen] = None
-    orden =  {}
-    orden[origen] = 0
     
     while cola:
         v = cola.popleft()
@@ -91,11 +90,9 @@ def cicloMasCorto(grafo, origen):
                 visitado.add(w)
                 padre[w] = v
                 cola.append(w)
-                orden[w] = orden[v]+1
 
-            if w == origen and v != padre[w]:
-                resultado = []
-                resultado.append(w)
+            if w == origen:
+                resultado = [origen]
                 k = v
                 while k is not None:
                     resultado.append(k)
@@ -105,33 +102,48 @@ def cicloMasCorto(grafo, origen):
                 
 def cfc(grafo):
     resultado = []
-    visitados = set()
-    for v in grafo.vertices:
-        if v not in visitados:
-            dfs_cfc(grafo, v, visitados, {}, {}, deque(), set(), resultado, contador())
-    return resultado
-            
-    
-def dfs_cfc(grafo, origen, visitados, orden, bajo, pila, apilados, cfcs , contador):
-    orden[origen] = bajo[origen] = contador.obtenerValor()
-    contador.aumentar()
-    visitados.add(origen)
-    pila.append(origen)
-    apilados.add(origen)
-    for w in grafo.adyacentes(origen):
-        if w not in visitados:
-            dfs_cfc(grafo, w, visitados, orden, bajo, pila, apilados, cfcs, contador)
-        if w in apilados:
-            bajo[origen] = min(bajo[origen], bajo[w])
+    orden = {}
+    masbajo = {}
+    pila = deque()
+    apilados = set()
+    contador = 0
+    vertices = grafo.obtenervertices()
 
-    if orden[origen] == bajo[origen]:
-        nueva_cfc = []
-        while True:
-            w = pila.pop()
-            nueva_cfc.append(w)
-            if w == origen:
-                break
-        cfcs.append(nueva_cfc)
+    for origen in vertices:
+        if origen in orden:
+            continue
+        orden[origen] = masbajo[origen] = contador
+        contador = contador+1
+        pila.append(origen)
+        apilados.add(origen)
+        aux = [(origen, iter(grafo.adyacentes(origen)))]
+        while aux:
+            vertice, it = aux[-1]
+            for w in it:
+                if w not in orden:
+                    orden[w] = masbajo[w] = contador
+                    contador = contador+1
+                    pila.append(w)
+                    apilados.add(w)
+                    aux.append((w, iter(grafo.adyacentes(w))))
+                    break
+                elif w in apilados:
+                    masbajo[vertice] = min(masbajo[vertice], orden[w])
+            else:
+                aux.pop()
+                if aux:
+                    padre = aux[-1][0]
+                    masbajo[padre] = min(masbajo[padre], masbajo[vertice])
+                if masbajo[vertice] == orden[vertice]:
+                    componente = []
+                    while True:
+                        w = pila.pop()
+                        apilados.discard(w)
+                        componente.append(w)
+                        if w == vertice:
+                            break
+                    resultado.append(componente)
+    return resultado
 
 def grados(grafo):
     grados = {}
@@ -153,13 +165,19 @@ def gradosEntrada(grafo):
 def pageRank(grafo):
     n = len(grafo.obtenervertices())
     d = 0.85
-    tolerancia = 1.0e-10
+    tolerancia = 1.0e-6
     gradosalida = grados(grafo)
-    w = {u: 1/n for u in grafo.obtenervertices()}
+    vertices = list(grafo.obtenervertices())
+    w = {u: 1/n for u in vertices}
     v = pageRankPaso(grafo, w, d, gradosalida)
-    while math.sqrt(sum((w[u] - v[u]) ** 2 for u in grafo.obtenervertices())) >= tolerancia:
+    iteracion =0
+    
+    while (sum((w[u] - v[u]) ** 2 for u in vertices))>= tolerancia**2:
         w = v
         v = pageRankPaso(grafo, w, d, gradosalida)
+        iteracion += 1
+        if iteracion > 100:
+            break
     return v
 
 def pageRankPaso(grafo, w, d, grados):
@@ -167,7 +185,7 @@ def pageRankPaso(grafo, w, d, grados):
     sobras = sum(w[v] for v in w if grados[v] == 0)/n
     nuevo = {}
     for i in w:
-        siguiente = sum(w[j] / grados[j] for j in grafo.entrantes(i))
+        siguiente = sum(w[j] / grados[j] for j in grafo.entrantes(i) if grados[j]>0)
         nuevo[i] = d*(siguiente + sobras) + (1-d)/n
     return nuevo
 

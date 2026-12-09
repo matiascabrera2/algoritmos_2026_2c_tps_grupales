@@ -3,6 +3,8 @@ class Grafo:
     def __init__(self, dirigido=True, vertices=[]):
         self.dirigido = dirigido
         self.vertices = {}
+        self.vertEn = {}
+        self.vertSal = {}
         for v in vertices:
             self.insertar(v)
         
@@ -11,6 +13,8 @@ class Grafo:
     def insertar(self, vertice):
         if vertice not in self.vertices:
             self.vertices[vertice]={}
+            self.vertSal[vertice] =set()
+            self.vertEn[vertice] = set()
 
 
     def obteneraristas(self):
@@ -29,8 +33,12 @@ class Grafo:
 
     def insertarArista(self, origen, destino, peso=1):
         self.vertices[origen][destino] = peso
+        self.vertSal[origen].add(destino)
+        self.vertEn[destino].add(origen)
         if self.dirigido == False:
             self.vertices[destino][origen] = peso
+            self.vertEn[origen].add(destino)
+            self.vertSal[destino].add(origen)
 
 
     def hayvertice(self, vertice):
@@ -52,7 +60,6 @@ class Grafo:
     
     def borrarArista(self, origen, destino):
         del self.vertices[origen][destino]
-    
         if self.dirigido == False:
             del self.vertices[destino][origen]
 
@@ -63,10 +70,5 @@ class Grafo:
         return aux
 
     def entrantes(self, vertice):
-        aux = []
-        for v in self.vertices:
-            if vertice in self.vertices[v]:
-                aux.append(v)
-        return aux
-
+        return self.vertEn[vertice]
     

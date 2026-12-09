@@ -1,3 +1,3 @@
-AlgoPoli: AlgoPoli.py grafo.py bibliografos.py
-	cp AlgoPoli.py AlgoPoli
-	chmod +x AlgoPoli
+algopoli: algopoli.py grafo.py bibliografos.py
+	cp algopoli.py algopoli
+	chmod +x algopoli
