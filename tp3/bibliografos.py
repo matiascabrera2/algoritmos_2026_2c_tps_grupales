@@ -153,7 +153,7 @@ def gradosEntrada(grafo):
 def pageRank(grafo):
     n = len(grafo.obtenervertices())
     d = 0.85
-    tolerancia = 1.0e-6
+    tolerancia = 1.0e-10
     gradosalida = grados(grafo)
     w = {u: 1/n for u in grafo.obtenervertices()}
     v = pageRankPaso(grafo, w, d, gradosalida)
@@ -164,10 +164,11 @@ def pageRank(grafo):
 
 def pageRankPaso(grafo, w, d, grados):
     n = len(w)
+    sobras = sum(w[v] for v in w if grados[v] == 0)/n
     nuevo = {}
     for i in w:
         siguiente = sum(w[j] / grados[j] for j in grafo.entrantes(i))
-        nuevo[i] = d*(siguiente) + (1-d)/n
+        nuevo[i] = d*(siguiente + sobras) + (1-d)/n
     return nuevo
 
 
