@@ -1,74 +1,69 @@
+import random
+
+
 class Grafo:
+    """Grafo pesado, implementado con diccionarios de adyacencia."""
 
-    def __init__(self, dirigido=True, vertices=[]):
-        self.dirigido = dirigido
-        self.vertices = {}
-        self.vertEn = {}
-        self.vertSal = {}
+    def __init__(self, es_dirigido=False, vertices_init=()):
+        self.es_dirigido = es_dirigido
+        self.adyacencias = {}
+        for v in vertices_init:
+            self.agregar_vertice(v)
+
+    def __contains__(self, v):
+        return v in self.adyacencias
+
+    def __len__(self):
+        return len(self.adyacencias)
+
+    def __iter__(self):
+        return iter(self.adyacencias)
+
+    def __str__(self):
+        return "\n".join(f"{v}: {list(ady)}" for v, ady in self.adyacencias.items())
+
+    def agregar_vertice(self, v):
+        if v not in self.adyacencias:
+            self.adyacencias[v] = {}
+
+    def borrar_vertice(self, v):
+        self._validar(v)
+        del self.adyacencias[v]
+        for ady in self.adyacencias.values():
+            ady.pop(v, None)
+
+    def agregar_arista(self, v, w, peso=1):
+        self._validar(v, w)
+        self.adyacencias[v][w] = peso
+        if not self.es_dirigido:
+            self.adyacencias[w][v] = peso
+
+    def borrar_arista(self, v, w):
+        if not self.estan_unidos(v, w):
+            raise ValueError("La arista no existe")
+        del self.adyacencias[v][w]
+        if not self.es_dirigido:
+            del self.adyacencias[w][v]
+
+    def estan_unidos(self, v, w):
+        return v in self.adyacencias and w in self.adyacencias[v]
+
+    def peso_arista(self, v, w):
+        if not self.estan_unidos(v, w):
+            raise ValueError("La arista no existe")
+        return self.adyacencias[v][w]
+
+    def obtener_vertices(self):
+        return list(self.adyacencias)
+
+    def vertice_aleatorio(self):
+        return random.choice(self.obtener_vertices())
+
+    def adyacentes(self, v):
+        self._validar(v)
+        return list(self.adyacencias[v])
+
+    def _validar(self, *vertices):
         for v in vertices:
-            self.insertar(v)
-        
-
-
-    def insertar(self, vertice):
-        if vertice not in self.vertices:
-            self.vertices[vertice]={}
-            self.vertSal[vertice] =set()
-            self.vertEn[vertice] = set()
-
-
-    def obteneraristas(self):
-        resultado =[]
-        visitados = set()
-        for v in self.vertices:
-            for w in self.adyacentes(v):
-                if w not in visitados:
-                    resultado.append((v, w))
-            visitados.add(v)
-        return resultado
-    
-    def obtenervertices(self):
-        return self.vertices
-
-
-    def insertarArista(self, origen, destino, peso=1):
-        self.vertices[origen][destino] = peso
-        self.vertSal[origen].add(destino)
-        self.vertEn[destino].add(origen)
-        if self.dirigido == False:
-            self.vertices[destino][origen] = peso
-            self.vertEn[origen].add(destino)
-            self.vertSal[destino].add(origen)
-
-
-    def hayvertice(self, vertice):
-        return vertice in self.vertices
-
-        
-    def borrar(self, vertice):
-        if not self.hayvertice(vertice):
-            return
-        
-        for ady in self.adyacentes(vertice):
-            self.borrarArista(vertice, ady)
-        if self.dirigido == True:
-            for v in self.vertices:
-                if vertice in self.vertices[v]:
-                    self.borrarArista(v, vertice)
-        del self.vertices[vertice]
-        return
-    
-    def borrarArista(self, origen, destino):
-        del self.vertices[origen][destino]
-        if self.dirigido == False:
-            del self.vertices[destino][origen]
-
-    def adyacentes(self, vertice):
-        aux = [] 
-        for ady in self.vertices[vertice]:
-            aux.append(ady)
-        return aux
-
-    def entrantes(self, vertice):
-        return self.vertEn[vertice]
-    
+            if v not in self.adyacencias:
+                raise ValueError(f"El vertice {v} no pertenece al grafo")

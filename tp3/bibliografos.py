@@ -1,217 +1,171 @@
-from grafo import Grafo
-from collections import deque
-import math
 import random
-from collections import Counter
+from collections import Counter, deque
 
-class contador:
-    def __init__(self):
-        self.valor = 0
+_AMORTIGUACION = 0.85
+_TOLERANCIA = 1.0e-6
+_MAX_ITERACIONES_PR = 100
+_MAX_ITERACIONES_LP = 20
+_SEMILLA_LP = 0
 
-    def obtenerValor(self):
-        return self.valor
-    def aumentar(self):
-        self.valor+=1
-def camino(padres, corte):
+
+def reconstruir_camino(padres, destino):
     camino = []
-    while corte is not None:
-        camino.append(corte)
-        corte = padres[corte]
+    while destino is not None:
+        camino.append(destino)
+        destino = padres[destino]
     camino.reverse()
     return camino
-def bfs(grafo, origen, corte = None):
-    padres = {}
-    cola = deque()
-    orden = {}
-    visitados = {}
-    visitados[origen] = True
-    padres[origen] = None
-    orden[origen] = 0
-    cola.append(origen)
-    resultado = []
-    while cola:
-        v = cola.popleft()
-        resultado.append(v)
-        for w in grafo.adyacentes(v):
-            if w not in visitados:
-                visitados[w] = True
-                padres[w] = v
-                orden[w] = orden[v]+1
-                cola.append(w)
-            if w == corte and w is not None:
-                return orden, camino(padres, corte)
-            
-    if corte is not None and corte not in padres:
-        return orden, []
-    return orden, camino(padres, corte)
-
-def bfsAcotado (grafo, vertice, grado):
-    lista, _ = bfs(grafo, vertice)
-    resultado = []
-    for v in lista:
-        if lista[v] <= grado and lista[v] != 0:
-            resultado.append(v)
-    
-    return resultado
-
-def dfs(grafo, origen):
-    padre = {}
-    visitado =set()
-    orden = {}
-    padre[origen] = None
-    orden[origen] =0 
-    visitado.add(origen)
-    recursionDFS(grafo, origen, visitado, padre, orden)
-    return padre, orden
 
 
+def camino_minimo_multiple(grafo, origenes, prioridad):
+    padres = {o: None for o in origenes if o in grafo}
+    nivel = list(padres)
+    while nivel:
+        alcanzados = [v for v in nivel if v in prioridad]
+        if alcanzados:
+            return reconstruir_camino(padres, min(alcanzados, key=prioridad.get))
+        siguiente = []
+        for v in nivel:
+            for w in grafo.adyacentes(v):
+                if w not in padres:
+                    padres[w] = v
+                    siguiente.append(w)
+        nivel = siguiente
+    return None
 
-def recursionDFS(grafo, origen, visitado, padre, orden):
-    for w in grafo.adyacentes(origen):
-        if w not in visitado:
-            visitado.add(w)
-            padre[w] = origen
-            orden[w] = orden[origen]+1
-            recursionDFS(grafo, w, visitado, padre, orden)
+
+def camino_minimo(grafo, origen, destino):
+    return camino_minimo_multiple(grafo, [origen], {destino: 0})
 
 
-def cicloMasCorto(grafo, origen):
-    visitado = set()
-    visitado.add(origen)
-    padre = {}
-    cola = deque()
-    cola.append(origen)
-    padre[origen] = None
-    
+def alcanzables_hasta(grafo, origen, saltos):
+    if origen not in grafo:
+        return []
+    visitados = {origen}
+    nivel = [origen]
+    alcanzados = []
+    while nivel and saltos > 0:
+        siguiente = []
+        for v in nivel:
+            for w in grafo.adyacentes(v):
+                if w not in visitados:
+                    visitados.add(w)
+                    siguiente.append(w)
+        alcanzados += siguiente
+        nivel = siguiente
+        saltos -= 1
+    return alcanzados
+
+
+def ciclo_minimo(grafo, origen):
+    """Ciclo simple mas corto que empieza y termina en origen. None si no hay."""
+    if origen not in grafo:
+        return None
+    padres = {origen: None}
+    cola = deque([origen])
     while cola:
         v = cola.popleft()
         for w in grafo.adyacentes(v):
-            if w not in visitado:
-                visitado.add(w)
-                padre[w] = v
-                cola.append(w)
-
             if w == origen:
-                resultado = [origen]
-                k = v
-                while k is not None:
-                    resultado.append(k)
-                    k = padre[k]
-                resultado.reverse()
-                return resultado
-                
-def cfc(grafo):
-    resultado = []
-    orden = {}
-    masbajo = {}
-    pila = deque()
-    apilados = set()
-    contador = 0
-    vertices = grafo.obtenervertices()
+                return reconstruir_camino(padres, v) + [origen]
+            if w not in padres:
+                padres[w] = v
+                cola.append(w)
+    return None
 
-    for origen in vertices:
-        if origen in orden:
+
+def _desapilar_hasta(v, pila, en_pila):
+    componente = []
+    w = None
+    while w != v:
+        w = pila.pop()
+        en_pila.discard(w)
+        componente.append(w)
+    return componente
+
+
+def componentes_fuertemente_conexas(grafo):
+    orden, bajo = {}, {}
+    pila, en_pila = [], set()
+    componentes = []
+    for inicio in grafo:
+        if inicio in orden:
             continue
-        orden[origen] = masbajo[origen] = contador
-        contador = contador+1
-        pila.append(origen)
-        apilados.add(origen)
-        aux = [(origen, iter(grafo.adyacentes(origen)))]
-        while aux:
-            vertice, it = aux[-1]
-            for w in it:
+        orden[inicio] = bajo[inicio] = len(orden)
+        pila.append(inicio)
+        en_pila.add(inicio)
+        recorrido = [(inicio, iter(grafo.adyacentes(inicio)))]
+        while recorrido:
+            v, hijos = recorrido[-1]
+            for w in hijos:
                 if w not in orden:
-                    orden[w] = masbajo[w] = contador
-                    contador = contador+1
+                    orden[w] = bajo[w] = len(orden)
                     pila.append(w)
-                    apilados.add(w)
-                    aux.append((w, iter(grafo.adyacentes(w))))
+                    en_pila.add(w)
+                    recorrido.append((w, iter(grafo.adyacentes(w))))
                     break
-                elif w in apilados:
-                    masbajo[vertice] = min(masbajo[vertice], orden[w])
+                if w in en_pila:
+                    bajo[v] = min(bajo[v], orden[w])
             else:
-                aux.pop()
-                if aux:
-                    padre = aux[-1][0]
-                    masbajo[padre] = min(masbajo[padre], masbajo[vertice])
-                if masbajo[vertice] == orden[vertice]:
-                    componente = []
-                    while True:
-                        w = pila.pop()
-                        apilados.discard(w)
-                        componente.append(w)
-                        if w == vertice:
-                            break
-                    resultado.append(componente)
-    return resultado
+                recorrido.pop()
+                if recorrido:
+                    padre = recorrido[-1][0]
+                    bajo[padre] = min(bajo[padre], bajo[v])
+                if bajo[v] == orden[v]:
+                    componentes.append(_desapilar_hasta(v, pila, en_pila))
+    return componentes
 
-def grados(grafo):
-    grados = {}
-    for v in grafo.obtenervertices():
-        grados[v] = len(grafo.adyacentes(v))
-    return grados
 
-def gradosEntrada(grafo):
-    grados = {}
-    for v in grafo:
-        grados[v] = 0
-    
+def pagerank(grafo):
+    n = len(grafo)
+    if n == 0:
+        return {}
+    ady = {v: grafo.adyacentes(v) for v in grafo}
+    puntaje = {v: 1 / n for v in ady}
+    for _ in range(_MAX_ITERACIONES_PR):
+        sin_salida = sum(p for v, p in puntaje.items() if not ady[v])
+        base = (1 - _AMORTIGUACION) / n + _AMORTIGUACION * sin_salida / n
+        nuevo = dict.fromkeys(ady, base)
+        for v, p in puntaje.items():
+            if ady[v]:
+                parte = _AMORTIGUACION * p / len(ady[v])
+                for w in ady[v]:
+                    nuevo[w] += parte
+        cambio = sum((nuevo[v] - puntaje[v]) ** 2 for v in puntaje)
+        puntaje = nuevo
+        if cambio < _TOLERANCIA ** 2:
+            break
+    return puntaje
+
+
+def _etiqueta_mas_frecuente(vecinos, etiquetas, actual, azar):
+    frecuencias = Counter(etiquetas[u] for u in vecinos)
+    maxima = max(frecuencias.values())
+    candidatas = [e for e, f in frecuencias.items() if f == maxima]
+    return actual if actual in candidatas else azar.choice(candidatas)
+
+
+def label_propagation(grafo):
+    entrantes = {v: [] for v in grafo}
     for v in grafo:
         for w in grafo.adyacentes(v):
-            grados[w] += 1
-    return grados
-
-
-def pageRank(grafo):
-    n = len(grafo.obtenervertices())
-    d = 0.85
-    tolerancia = 1.0e-6
-    gradosalida = grados(grafo)
-    vertices = list(grafo.obtenervertices())
-    w = {u: 1/n for u in vertices}
-    v = pageRankPaso(grafo, w, d, gradosalida)
-    iteracion =0
-    
-    while (sum((w[u] - v[u]) ** 2 for u in vertices))>= tolerancia**2:
-        w = v
-        v = pageRankPaso(grafo, w, d, gradosalida)
-        iteracion += 1
-        if iteracion > 100:
-            break
-    return v
-
-def pageRankPaso(grafo, w, d, grados):
-    n = len(w)
-    sobras = sum(w[v] for v in w if grados[v] == 0)/n
-    nuevo = {}
-    for i in w:
-        siguiente = sum(w[j] / grados[j] for j in grafo.entrantes(i) if grados[j]>0)
-        nuevo[i] = d*(siguiente + sobras) + (1-d)/n
-    return nuevo
-
-
-def labelPropagation (grafo, maxIter = 100):
-    vertices = list(grafo.obtenervertices())
-    label = {v: v for v in vertices}
-    for _ in range (maxIter):
-        random.shuffle(vertices)
-        flag = False
-
+            if w != v:
+                entrantes[w].append(v)
+    etiquetas = {v: v for v in grafo}
+    vertices = grafo.obtener_vertices()
+    azar = random.Random(_SEMILLA_LP)
+    hubo_cambios = True
+    iteraciones = 0
+    while hubo_cambios and iteraciones < _MAX_ITERACIONES_LP:
+        hubo_cambios = False
+        azar.shuffle(vertices)
         for v in vertices:
-            ady = grafo.adyacentes(v)
-            if not ady:
-                continue
-
-            contador = Counter(label[u] for u in ady)
-            mejor = max(contador.values())
-            elegidos= [lbl for lbl, c in contador.items() if c == mejor]
-            if label[v] in elegidos:
-                continue
-            label[v] = random.choice(elegidos)
-            flag = True
-        if not flag:
-            break
+            if entrantes[v]:
+                nueva = _etiqueta_mas_frecuente(entrantes[v], etiquetas, etiquetas[v], azar)
+                hubo_cambios |= nueva != etiquetas[v]
+                etiquetas[v] = nueva
+        iteraciones += 1
     comunidades = {}
-    for v, lbl in label.items():
-        comunidades.setdefault(lbl, set()).add(v)
+    for v, etiqueta in etiquetas.items():
+        comunidades.setdefault(etiqueta, []).append(v)
     return list(comunidades.values())

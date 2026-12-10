@@ -1,132 +1,132 @@
 #!/usr/bin/python3
-import grafo
-import bibliografos
 import sys
+from grafo import Grafo
+import bibliografos
+
+_MSJ_SIN_SEGUIMIENTO = "Seguimiento imposible"
+_MSJ_SIN_RECORRIDO = "No se encontro recorrido"
+_PARAMETROS = {"min_seguimientos": 2, "mas_imp": 1, "persecucion": 2, "comunidades": 1,
+               "divulgar": 2, "divulgar_ciclo": 1, "cfc": 0}
 
 
-def cargarGrafo(path):
-    g = grafo.Grafo()
-    with open(path, encoding="utf-8") as arch:
-        for n, linea in enumerate(arch, start=1):
-            linea = linea.rstrip("\n")
-            if not linea:
-                continue
-            vertices = linea.split("\t")
-            if len(vertices) != 2:
-                print(f"Error en linea {n}, formato incorrecto")
-                continue
-            v, w = vertices
-            g.insertar(v)
-            g.insertar(w)
-            g.insertarArista(v, w)
-    return g
+def cargar_grafo(ruta):
+    grafo = Grafo(es_dirigido=True)
+    with open(ruta, encoding="utf-8") as archivo:
+        for n, linea in enumerate(archivo, start=1):
+            campos = linea.rstrip("\r\n").split("\t")
+            if len(campos) != 2:
+                print(f"Linea {n} ignorada: formato incorrecto", file=sys.stderr)
+            else:
+                origen, destino = campos
+                grafo.agregar_vertice(origen)
+                grafo.agregar_vertice(destino)
+                grafo.agregar_arista(origen, destino)
+    return grafo
 
-def imprimirCaminos(camino):
-    for idx, v in enumerate(camino):
-                if v is not None:
-                    print (f"{v}", end="")
-                    if idx < len(camino)-1:
-                        print ("->", end="")
-                    if idx == len(camino)-1:
-                        print("\n")
-    return
-def imprimirLista(lista):
-    for idx, v in enumerate(lista):
-        if v is not None:
-            print (f"{v}", end="")
-            if idx<len(lista)-1:
-                print(", ", end="")
-            if idx == len(lista)-1:
-                print("\n")
 
-def minSeg(grafo, origen, destino, imprimir = True):
-    _, camino = bibliografos.bfs(grafo, origen, destino)
-    if len(camino) == 0:
-        print("Seguimiento imposible")
-    if camino and imprimir:
-        imprimirCaminos(camino)
-    return camino
+def imprimir_camino(camino):
+    print(" -> ".join(camino))
 
-def masImportantes(grafo, cant, imprimir = True):
-    rankings = bibliografos.pageRank(grafo)
-    res = sorted(rankings, key=rankings.get, reverse = True)[:cant]
-    if res is not None and imprimir is True:
-        imprimirLista(res)
-    return res
 
-def persecucionRapida(grafo, lista, k):
-    encubiertos = lista.split(",")
-    objetivos = masImportantes(grafo, k, False)
-    caminos = []
-    ranking= {v:i for i, v in enumerate(objetivos)}
-    for detective in encubiertos:
-        for delincuente in objetivos:
-            cam = minSeg(grafo, detective, delincuente, False)
-            if cam is not None:
-                 caminos.append(cam)
-    imprimirCaminos(min(caminos, key=lambda l: (len(l), ranking[l[-1]])))
-    return caminos
+def imprimir_lista(lista):
+    print(", ".join(lista))
+
+
+def natural(texto):
+    numero = int(texto)
+    if numero < 0:
+        raise ValueError("se esperaba un numero natural")
+    return numero
+
+
+def importantes(grafo, cache, cant):
+    if not cache:
+        puntajes = bibliografos.pagerank(grafo)
+        cache.extend(sorted(puntajes, key=puntajes.get, reverse=True))
+    return cache[:cant]
+
+
+def min_seguimientos(grafo, origen, destino):
+    camino = bibliografos.camino_minimo(grafo, origen, destino)
+    if camino is None:
+        print(_MSJ_SIN_SEGUIMIENTO)
+    else:
+        imprimir_camino(camino)
+
+
+def mas_imp(grafo, cache, cant):
+    imprimir_lista(importantes(grafo, cache, cant))
+
+
+def persecucion(grafo, cache, detectives, k):
+    prioridad = {v: pos for pos, v in enumerate(importantes(grafo, cache, k))}
+    camino = bibliografos.camino_minimo_multiple(grafo, detectives, prioridad)
+    if camino is None:
+        print(_MSJ_SIN_SEGUIMIENTO)
+    else:
+        imprimir_camino(camino)
+
 
 def comunidades(grafo, n):
-    res = bibliografos.labelPropagation(grafo)
-    for idx, comunidad in enumerate(res):
-        if len(comunidad)>= n:
-            print(f"Comunidad {idx}: {comunidad}", end=" ")
-    print("\n")    
-    return res   
+    grandes = [c for c in bibliografos.label_propagation(grafo) if len(c) >= n]
+    for i, comunidad in enumerate(grandes, start=1):
+        print(f"Comunidad {i}: {', '.join(comunidad)}")
 
 
-def divulgar(grafo, origen, distancia):
-    res = bibliografos.bfsAcotado(grafo, origen, distancia)
-    if res is not None:
-        imprimirLista(res)
-    return res
+def divulgar(grafo, origen, saltos):
+    imprimir_lista(bibliografos.alcanzables_hasta(grafo, origen, saltos))
 
-def minCiclo(grafo, origen):
-    res = bibliografos.cicloMasCorto(grafo, origen)
-    if res is not None:
-        imprimirCaminos(res)
-    return res
 
-def compFConexas(grafo):
-    res = bibliografos.cfc(grafo)
-    if res is not None:
-        for idx, v in enumerate(res):
-           print(f"CFC {idx+1}: {v}", end=" ") 
-        print("\n")
-    return res
+def divulgar_ciclo(grafo, origen):
+    ciclo = bibliografos.ciclo_minimo(grafo, origen)
+    if ciclo is None:
+        print(_MSJ_SIN_RECORRIDO)
+    else:
+        imprimir_camino(ciclo)
+
+
+def cfc(grafo):
+    for i, componente in enumerate(bibliografos.componentes_fuertemente_conexas(grafo), start=1):
+        print(f"CFC {i}: {', '.join(componente)}")
+
+
+def ejecutar(grafo, cache, comando, params):
+    if comando == "min_seguimientos":
+        min_seguimientos(grafo, params[0], params[1])
+    elif comando == "mas_imp":
+        mas_imp(grafo, cache, natural(params[0]))
+    elif comando == "persecucion":
+        persecucion(grafo, cache, params[0].split(","), natural(params[1]))
+    elif comando == "comunidades":
+        comunidades(grafo, natural(params[0]))
+    elif comando == "divulgar":
+        divulgar(grafo, params[0], natural(params[1]))
+    elif comando == "divulgar_ciclo":
+        divulgar_ciclo(grafo, params[0])
+    elif comando == "cfc":
+        cfc(grafo)
 
 
 def main():
-    if len(sys.argv) !=2:
-        sys.exit("Se debe llamar al programa con UN archivo a cargar")
+    if len(sys.argv) != 2:
+        sys.exit("Uso: ./algopoli <archivo.tsv>")
     try:
-        g = cargarGrafo(sys.argv[1])
-    except FileNotFoundError:
-        sys.exit("Archivo no encontrado")
-
-    for comando in sys.stdin:
-        comando = comando.strip()
-        if not comando:
+        grafo = cargar_grafo(sys.argv[1])
+    except OSError:
+        sys.exit(f"No se pudo abrir el archivo {sys.argv[1]}")
+    cache_importantes = []
+    for linea in sys.stdin:
+        partes = linea.split()
+        if not partes:
             continue
-        partes = comando.split()
-        orden, args = partes[0], partes[1:]
-        if orden == "min_seguimientos":
-            minSeg(g, args[0], args[1])
-        elif orden == "mas_imp":
-            masImportantes(g, int(args[0]))
-        elif orden == "persecucion":
-            persecucionRapida(g, args[0], int(args[1]))
-        elif orden == "comunidades":
-            comunidades(g, int(args[0]))
-        elif orden == "divulgar":
-            divulgar(g, args[0], int(args[1]))
-        elif orden == "divulgar_ciclo":
-            minCiclo(g, args[0])
-        elif orden == "cfc":
-            compFConexas(g)
-        else:
-            sys.exit("Error de comando")
+        comando, params = partes[0], partes[1:]
+        if _PARAMETROS.get(comando) != len(params):
+            print(f"Comando invalido: {linea.strip()}", file=sys.stderr)
+            continue
+        try:
+            ejecutar(grafo, cache_importantes, comando, params)
+        except ValueError:
+            print(f"Parametros invalidos: {linea.strip()}", file=sys.stderr)
 
 
 if __name__ == "__main__":
